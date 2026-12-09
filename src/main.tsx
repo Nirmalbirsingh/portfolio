@@ -4,9 +4,13 @@ import './index.css'
 import './theme.css'
 import App from './App.tsx'
 import { inject } from '@vercel/analytics'
+import { injectSpeedInsights } from '@vercel/speed-insights'
 
 // Cookie-free page-view analytics (enable "Web Analytics" for the project in Vercel).
 inject()
+// Real-visitor loading speed (Core Web Vitals). Enable "Speed Insights" for the
+// project in Vercel, or /_vercel/speed-insights/script.js answers 404.
+injectSpeedInsights()
 
 const root = document.getElementById('root')!
 const app = (
