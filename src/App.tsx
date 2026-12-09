@@ -10,6 +10,7 @@ import About from './components/About';
 import Faq from './components/Faq';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
+import ActionBar from './components/ActionBar';
 import Scene3D from './scene/Scene3D';
 
 // The animation engine loads after first paint (see motion/features.ts).
@@ -37,6 +38,7 @@ export default function App() {
           <Contact />
         </main>
         <Footer />
+        <ActionBar />
       </MotionConfig>
     </LazyMotion>
   );

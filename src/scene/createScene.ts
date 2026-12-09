@@ -524,7 +524,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
   // Clicks and the hand cursor only count on empty background: never on text,
   // panels or controls laid over the scene.
   const BLOCKERS =
-    'a, button, input, textarea, select, label, [role="button"], p, h1, h2, h3, li, dl, .btn, .badge, .case, .rows, .grid-2, .price-card, .faq-list, .contact-list, .nav, .mobile-menu';
+    'a, button, input, textarea, select, label, [role="button"], p, h1, h2, h3, li, dl, .btn, .badge, .case, .rows, .grid-2, .price-card, .faq-list, .contact-list, .nav, .mobile-menu, .footer, .action-bar';
   const onBackground = (el: EventTarget | null) => el instanceof Element && !el.closest(BLOCKERS);
 
   function pickAt(ndc: THREE.Vector2): Floater | null {

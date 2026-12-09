@@ -407,6 +407,36 @@ main:focus {
   }
 }
 
+/* ─── Phone action bar: Call + Get a quote (see ActionBar.tsx) ─── */
+.action-bar {
+  position: fixed;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  z-index: 90;
+  display: none;
+  gap: 0.5rem;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-strong);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  backdrop-filter: blur(20px) saturate(1.3);
+  box-shadow: var(--shadow-lg);
+}
+
+.action-bar .btn {
+  flex: 1 1 0;
+  min-height: 46px;
+  padding: 0 1rem;
+}
+
+@media (max-width: 720px) {
+  .action-bar {
+    display: flex;
+  }
+}
+
 /* ─── Buttons (motion handles transform; CSS handles colour + glow) ─── */
 .btn {
   transition: background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.3s;
@@ -783,6 +813,11 @@ html:not(.js) .faq-a {
   .menu-meta {
     margin-top: 0.6rem;
   }
+
+  /* Too little height to spare; the top bar's button is enough here */
+  .action-bar {
+    display: none;
+  }
 }
 
 /* ─── Accessibility preferences ─── */
@@ -793,7 +828,8 @@ html:not(.js) .faq-a {
   .faq-list,
   .contact-list,
   .service,
-  .grid-2 {
+  .grid-2,
+  .action-bar {
     background: var(--surface-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

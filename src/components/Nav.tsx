@@ -59,7 +59,9 @@ export default function Nav() {
     // Everything behind the menu becomes unreachable for keyboard and screen
     // readers; only the menu and its close button stay in the tab order.
     const behind = Array.from(
-      document.querySelectorAll<HTMLElement>('.skip-link, main, footer, .nav .logo, .nav .nav-links, .nav .btn-primary')
+      document.querySelectorAll<HTMLElement>(
+        '.skip-link, main, footer, .action-bar, .nav .logo, .nav .nav-links, .nav .btn-primary'
+      )
     );
     behind.forEach((el) => el.setAttribute('inert', ''));
     firstLinkRef.current?.focus();

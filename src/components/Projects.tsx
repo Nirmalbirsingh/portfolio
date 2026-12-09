@@ -66,6 +66,16 @@ export default function Projects() {
               Live
             </span>
           </div>
+          {/* The site's own link-preview image: its name, type and colours. */}
+          <img
+            className="case-shot"
+            src="/work/doublegreen.jpg"
+            width={1200}
+            height={630}
+            loading="lazy"
+            decoding="async"
+            alt="Double Green's site preview: the name in white and green serif type on deep green, the tagline “Fresh from the field, to your table.” and a card of BC-grown produce."
+          />
           <Stagger className="case-steps" step={0.12} delay={0.15}>
             {steps.map((s) => (
               <Item key={s.label}>
