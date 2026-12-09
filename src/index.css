@@ -472,22 +472,57 @@ a:hover > .arrow {
   line-height: 1;
 }
 
-/* Project image: scales with the card; width/height attributes keep its
-   shape reserved while it loads, so nothing jumps */
-.case-shot {
+/* Case study: name, steps and button on the left; the site on a phone on
+   the right. The last 1fr row soaks up the phone's extra height so the
+   text rows stay together. Phones stack it (see the 720px rules). */
+.case {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(200px, 26vw, 260px);
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas:
+    'top phone'
+    'steps phone'
+    'cta phone'
+    '. phone';
+  column-gap: clamp(2rem, 4vw, 3.5rem);
+}
+
+.case-top {
+  grid-area: top;
+}
+
+.case-steps {
+  grid-area: steps;
+}
+
+.case > .btn {
+  grid-area: cta;
+  justify-self: start;
+}
+
+/* A simple phone: dark bezel, rounded screen. The image's width/height
+   attributes reserve its shape while it loads, so nothing jumps. */
+.case-phone {
+  grid-area: phone;
+  align-self: start;
+  margin: 0;
+  padding: 7px;
+  border-radius: 34px;
+  background: #0b0b0e;
+  box-shadow: var(--shadow-lg), 0 0 0 1px var(--line);
+}
+
+.case-phone img {
   width: 100%;
   height: auto;
-  margin-bottom: 2rem;
-  border: 1px solid var(--line);
-  border-radius: calc(var(--radius) - 6px);
-  background: #1f4a33;
-  box-shadow: var(--shadow-sm);
+  border-radius: 27px;
+  background: #f7f6f2;
 }
 
 .case-steps {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2.5rem;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
   padding-top: 2rem;
   border-top: 1px solid var(--line);
   margin-bottom: 2rem;
@@ -931,12 +966,6 @@ a.row:active {
     gap: 2.5rem;
   }
 
-  /* Three columns get too narrow on tablets (about 20 letters a line) */
-  .case-steps {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
   .footer-main {
     grid-template-columns: 1fr 1fr;
   }
@@ -1062,8 +1091,14 @@ a.row:active {
     width: 100%;
   }
 
-  .case-shot {
-    margin-bottom: 1.5rem;
+  /* Phones: name, then the phone picture, then the steps */
+  .case {
+    display: block;
+  }
+
+  .case-phone {
+    width: min(100%, 240px);
+    margin: 0 auto 1.75rem;
   }
 
   .footer {
