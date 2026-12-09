@@ -4,7 +4,20 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>document.documentElement.classList.add('js')</script>
+    <script>
+      // "js" keeps animated parts hidden until the app fades them in. If the app's
+      // script can't run (an old browser, a failed download), drop it so the no-JS
+      // styles in theme.css keep the page readable.
+      (function (d) {
+        if (!('noModule' in HTMLScriptElement.prototype)) return;
+        d.classList.add('js');
+        addEventListener('error', function (e) {
+          var t = e.target;
+          var src = (t && t.tagName === 'SCRIPT' ? t.src : e.filename) || '';
+          if (!window.__siteStarted && src.indexOf('/assets/') > -1) d.classList.remove('js');
+        }, true);
+      })(document.documentElement);
+    </script>
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#07070b" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f5f3ef" media="(prefers-color-scheme: light)" />

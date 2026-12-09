@@ -26,3 +26,6 @@ if (root.hasChildNodes()) {
 } else {
   createRoot(root).render(app)
 }
+
+// The app is running, so the fallback in index.html must not kick in.
+Object.assign(window, { __siteStarted: true })
