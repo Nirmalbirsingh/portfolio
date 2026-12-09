@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { SCREEN_H, SCREEN_W, SITES, makeSiteTexture, type SiteSpec } from './siteTextures';
 
 const AMBER = 0xe9a13b;
 
@@ -86,6 +87,7 @@ interface Floater {
   scale: number;
   hover: number;
   tick?: (t: number) => void;
+  href?: string; // clicking the object opens this
 }
 
 // Small seeded RNG so the scene looks the same on every load.
@@ -242,6 +244,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
       bob?: number;
       scale?: number;
       tick?: (t: number) => void;
+      href?: string;
     } = {}
   ) {
     obj.position.set(x, y, z);
@@ -258,6 +261,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
       scale: opts.scale ?? 1,
       hover: 0,
       tick: opts.tick,
+      href: opts.href,
     });
     return obj;
   }
@@ -301,40 +305,31 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
     add(new THREE.Mesh(new THREE.TetrahedronGeometry(0.4), ceramic(true)), -3.2, 2.6, 0, { spin: [0.4, 0.3, 0] });
   }
 
-  // ─── Work: floating browser windows ───
-  function makeWindow(accent: 'amber' | 'ink'): THREE.Group {
+  // ─── Work: floating browser windows showing the real projects (click to open) ───
+  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const siteTextures: THREE.Texture[] = [];
+  function makeWindow(site: SiteSpec, accent: 'amber' | 'ink'): THREE.Group {
     const g = new THREE.Group();
     const bodyGeo = new RoundedBoxGeometry(3.4, 2.2, 0.1, 5, 0.07);
     g.add(new THREE.Mesh(bodyGeo, ceramic()));
     g.add(new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeo, 40), edge(accent)));
 
-    const bar = new THREE.Mesh(new RoundedBoxGeometry(3.3, 0.26, 0.04, 3, 0.02), basic('ink', 0.1));
-    bar.position.set(0, 0.95, 0.055);
-    g.add(bar);
-
-    (['amber', 'ink', 'ink'] as const).forEach((c, i) => {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), basic(c, i ? 0.5 : 1));
-      dot.position.set(-1.5 + i * 0.14, 0.95, 0.08);
-      g.add(dot);
-    });
-
-    [2.4, 1.9, 2.9, 1.3].forEach((w, i) => {
-      const line = new THREE.Mesh(new RoundedBoxGeometry(w, 0.09, 0.04, 2, 0.02), basic(i === 0 ? 'amber' : 'ink', i === 0 ? 1 : 0.35));
-      line.position.set(-1.5 + w / 2, 0.5 - i * 0.3, 0.06);
-      g.add(line);
-    });
-
-    const card = new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.7, 0.04, 3, 0.04), basic('ink', 0.12));
-    card.position.set(0.95, -0.55, 0.06);
-    g.add(card);
-    const button = new THREE.Mesh(new RoundedBoxGeometry(0.8, 0.26, 0.05, 3, 0.1), basic('amber'));
-    button.position.set(-1.0, -0.8, 0.065);
-    g.add(button);
+    const tex = makeSiteTexture(site, anisotropy);
+    siteTextures.push(tex);
+    const screenW = 3.32;
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(screenW, (screenW * SCREEN_H) / SCREEN_W),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false })
+    );
+    screen.position.z = 0.056;
+    g.add(screen);
     return g;
   }
-  add(makeWindow('amber'), -4.4, 1.1, -14, { sway: 0.28, bob: 0.2 }).rotation.y = 0.35;
-  add(makeWindow('ink'), 4.6, -1.2, -17, { sway: 0.25, bob: 0.25 }).rotation.y = -0.4;
-  add(makeWindow('amber'), -3.8, -2.2, -21, { sway: 0.3, bob: 0.3, scale: 0.8 }).rotation.y = 0.25;
+  const [dg, barfi, macro, allens] = SITES;
+  add(makeWindow(dg, 'amber'), -4.4, 1.1, -13, { sway: 0.26, bob: 0.2, href: dg.href }).rotation.y = 0.35;
+  add(makeWindow(barfi, 'ink'), 4.6, -1.0, -15.5, { sway: 0.24, bob: 0.25, href: barfi.href }).rotation.y = -0.4;
+  add(makeWindow(macro, 'amber'), -4.1, -1.9, -18.5, { sway: 0.28, bob: 0.3, scale: 0.9, href: macro.href }).rotation.y = 0.28;
+  add(makeWindow(allens, 'ink'), 4.3, 1.5, -21, { sway: 0.26, bob: 0.25, scale: 0.85, href: allens.href }).rotation.y = -0.32;
 
   // ─── Services: a small gallery of solids ───
   {
@@ -517,26 +512,58 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
   // ─── Input ───
   const mouse = { x: 0, y: 0, tx: 0, ty: 0, ndc: new THREE.Vector2(9, 9) };
   const raycaster = new THREE.Raycaster();
+  const pickables = floaters.map((f) => f.obj);
   let hovered: Floater | null = null;
+  let pointerDirty = false;
+  let pointerOnBackground = false;
+  let handCursor = false;
+
+  // Clicks and the hand cursor only count on empty background: never on text,
+  // panels or controls laid over the scene.
+  const BLOCKERS =
+    'a, button, input, textarea, select, label, [role="button"], p, h1, h2, h3, li, dl, .btn, .badge, .case, .rows, .grid-2, .price-card, .faq-list, .contact-list, .nav, .mobile-menu';
+  const onBackground = (el: EventTarget | null) => el instanceof Element && !el.closest(BLOCKERS);
+
+  function pickAt(ndc: THREE.Vector2): Floater | null {
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(pickables, true);
+    if (!hits.length) return null;
+    let o: THREE.Object3D | null = hits[0].object;
+    while (o) {
+      const cur: THREE.Object3D = o;
+      const f = floaters.find((x) => x.obj === cur);
+      if (f) return f;
+      o = o.parent;
+    }
+    return null;
+  }
+
+  // Raycast at most once per frame, not on every pointer event.
+  function updatePointer() {
+    if (!pointerDirty) return;
+    pointerDirty = false;
+    hovered = pickAt(mouse.ndc);
+    const wantHand = !!hovered?.href && pointerOnBackground;
+    if (wantHand !== handCursor) {
+      document.body.style.cursor = wantHand ? 'pointer' : '';
+      handCursor = wantHand;
+    }
+  }
+
   function onPointerMove(e: PointerEvent) {
     mouse.tx = (e.clientX / window.innerWidth - 0.5) * 2;
     mouse.ty = (e.clientY / window.innerHeight - 0.5) * 2;
     mouse.ndc.set(mouse.tx, -mouse.ty);
-    if (reduced) return;
-    raycaster.setFromCamera(mouse.ndc, camera);
-    const hits = raycaster.intersectObjects(
-      floaters.map((f) => f.obj),
-      true
-    );
-    hovered = null;
-    if (hits.length) {
-      let o: THREE.Object3D | null = hits[0].object;
-      while (o && !hovered) {
-        const cur: THREE.Object3D = o;
-        hovered = floaters.find((f) => f.obj === cur) ?? null;
-        o = o.parent;
-      }
-    }
+    pointerOnBackground = onBackground(e.target);
+    pointerDirty = true;
+    if (reduced) updatePointer(); // no render loop to pick it up
+  }
+
+  function onClick(e: MouseEvent) {
+    if (!onBackground(e.target) || window.getSelection()?.toString()) return;
+    const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    const f = pickAt(ndc);
+    if (f?.href) window.open(f.href, '_blank', 'noopener');
   }
 
   // ─── Size ───
@@ -563,6 +590,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
   let camZ = zAt(window.scrollY + window.innerHeight / 2);
   let velocity = 0; // how fast the camera is travelling, smoothed
   function renderFrame(dt: number, t: number) {
+    if (!reduced) updatePointer();
     const targetZ = reduced ? ANCHORS[0][1] : zAt(window.scrollY + window.innerHeight / 2);
     const dz = targetZ - camZ;
     camZ += dz * (reduced ? 1 : 1 - Math.exp(-dt * 5));
@@ -611,25 +639,68 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
   resize();
   window.addEventListener('resize', resize);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('click', onClick);
   const ro = new ResizeObserver(() => measure());
   ro.observe(document.body);
 
-  const clock = new THREE.Clock();
-  if (reduced) {
-    renderFrame(0, 0);
-  } else {
-    renderer.setAnimationLoop(() => {
-      const dt = Math.min(clock.getDelta(), 0.05);
-      renderFrame(dt, clock.elapsedTime);
-    });
+  // Adaptive quality: if the first couple of seconds run slow (older phones),
+  // drop to 1x resolution and half the dust.
+  let frames = 0;
+  let sampled = 0;
+  let tuned = false;
+  function adapt(dt: number) {
+    if (tuned) return;
+    frames++;
+    if (frames <= 30) return; // let textures and shaders settle first
+    sampled += dt;
+    if (frames === 120) {
+      tuned = true;
+      if (sampled / 90 > 1 / 40) {
+        renderer.setPixelRatio(1);
+        dustGeo.setDrawRange(0, Math.floor(N / 2));
+      }
+    }
   }
-  canvas.classList.add('ready');
+
+  // If the GPU drops the context, fade the scene out; the page works without it.
+  const onContextLost = (e: Event) => {
+    e.preventDefault();
+    renderer.setAnimationLoop(null);
+    canvas.classList.remove('ready');
+  };
+  canvas.addEventListener('webglcontextlost', onContextLost);
+
+  let disposed = false;
+  const clock = new THREE.Clock();
+  const start = () => {
+    if (disposed) return;
+    if (reduced) {
+      renderFrame(0, 0);
+      // One more still frame once the window screens (fonts, image) have loaded.
+      window.setTimeout(() => !disposed && renderFrame(0, 0), 1500);
+    } else {
+      renderer.setAnimationLoop(() => {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        adapt(dt);
+        renderFrame(dt, clock.elapsedTime);
+      });
+    }
+    canvas.classList.add('ready');
+  };
+  // Compile every shader up front (in parallel where the GPU allows it) so the
+  // first frames don't stutter or block the page.
+  renderer.compileAsync(scene, camera).then(start, start);
 
   return () => {
+    disposed = true;
     renderer.setAnimationLoop(null);
     window.removeEventListener('resize', resize);
     window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('click', onClick);
+    canvas.removeEventListener('webglcontextlost', onContextLost);
     dark.removeEventListener('change', onTheme);
+    document.body.style.cursor = '';
+    siteTextures.forEach((t) => t.dispose());
     ro.disconnect();
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
