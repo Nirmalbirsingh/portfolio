@@ -38,6 +38,7 @@ export default function Contact() {
               <span>
                 <small>{l.type}</small>
                 <strong>{l.value}</strong>
+                {l.href.startsWith('http') && <span className="sr-only"> (opens in new tab)</span>}
               </span>
               <span className="arrow" aria-hidden>↗&#xFE0E;</span>
             </m.a>

@@ -24,6 +24,7 @@ export default function Faq() {
                 <h3 className="faq-heading">
                   <button
                     type="button"
+                    id={`faq-q-${i}`}
                     className="faq-q"
                     aria-expanded={isOpen}
                     aria-controls={`faq-a-${i}`}
@@ -36,6 +37,7 @@ export default function Faq() {
                 <m.div
                   id={`faq-a-${i}`}
                   role="region"
+                  aria-labelledby={`faq-q-${i}`}
                   className="faq-a"
                   initial={false}
                   animate={{ height: isOpen ? 'auto' : 0, opacity: isOpen ? 1 : 0 }}

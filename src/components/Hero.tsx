@@ -1,4 +1,4 @@
-import { m, useScroll, useTransform, type Variants } from 'framer-motion';
+import { m, useMotionValue, useReducedMotion, useScroll, useTransform, type Variants } from 'framer-motion';
 import { useRef } from 'react';
 import { Btn } from '../motion/Btn';
 import { EASE, rise, stagger } from '../motion/presets';
@@ -13,15 +13,19 @@ const slide: Variants = {
 export default function Hero() {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
-  // The content drifts up and softens as you scroll into the 3D scene.
-  const y = useTransform(scrollYProgress, [0, 1], [0, -70]);
-  const opacity = useTransform(scrollYProgress, [0, 0.8], [1, 0.1]);
+  // The content drifts up and softens as you scroll into the 3D scene,
+  // unless the device asks for less motion (then it simply scrolls).
+  const drift = useTransform(scrollYProgress, [0, 1], [0, -70]);
+  const fade = useTransform(scrollYProgress, [0, 0.8], [1, 0.25]);
+  const still = useMotionValue(0);
+  const solid = useMotionValue(1);
+  const reduce = useReducedMotion();
 
   return (
     <section className="hero" id="top" ref={ref}>
       <m.div
         className="container"
-        style={{ y, opacity }}
+        style={{ y: reduce ? still : drift, opacity: reduce ? solid : fade }}
         variants={stagger(0.1, 0.05)}
         initial="hidden"
         animate="show"

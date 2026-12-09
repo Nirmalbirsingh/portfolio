@@ -56,6 +56,12 @@ export default function Nav() {
     if (!open) return;
     const root = document.documentElement;
     root.style.overflow = 'hidden';
+    // Everything behind the menu becomes unreachable for keyboard and screen
+    // readers; only the menu and its close button stay in the tab order.
+    const behind = Array.from(
+      document.querySelectorAll<HTMLElement>('.skip-link, main, footer, .nav .logo, .nav .nav-links, .nav .btn-primary')
+    );
+    behind.forEach((el) => el.setAttribute('inert', ''));
     firstLinkRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -69,6 +75,7 @@ export default function Nav() {
     wide.addEventListener('change', onWide);
     return () => {
       root.style.overflow = '';
+      behind.forEach((el) => el.removeAttribute('inert'));
       window.removeEventListener('keydown', onKey);
       wide.removeEventListener('change', onWide);
     };
@@ -88,6 +95,8 @@ export default function Nav() {
         initial={false}
         animate={{ y: hidden && !open ? '-110%' : '0%' }}
         transition={{ duration: 0.4, ease: EASE }}
+        // Keyboard focus inside the nav always brings it back into view.
+        onFocus={() => setHidden(false)}
       >
         <div className="container nav-inner">
           <a href="/" className="logo" aria-label="Nirmal, home">
@@ -96,7 +105,11 @@ export default function Nav() {
           <ul className="nav-links">
             {links.map((l) => (
               <li key={l.id}>
-                <a href={`#${l.id}`} data-active={active === l.id}>
+                <a
+                  href={`#${l.id}`}
+                  data-active={active === l.id}
+                  aria-current={active === l.id ? 'location' : undefined}
+                >
                   {active === l.id && <m.span layoutId="nav-pill" className="nav-pill" transition={spring} />}
                   <span className="nav-label">{l.label}</span>
                 </a>
@@ -142,6 +155,8 @@ export default function Nav() {
             key="menu"
             id="mobile-menu"
             className="mobile-menu"
+            role="dialog"
+            aria-label="Site menu"
             initial={{ opacity: 0, y: -14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
@@ -154,6 +169,7 @@ export default function Nav() {
                     ref={i === 0 ? firstLinkRef : undefined}
                     href={`#${l.id}`}
                     data-active={active === l.id}
+                    aria-current={active === l.id ? 'location' : undefined}
                     onClick={follow}
                   >
                     <span>{l.label}</span>

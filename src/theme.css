@@ -11,22 +11,22 @@
   color-scheme: dark;
 
   --bg: #07070b;
-  --surface: rgba(22, 22, 30, 0.58);
+  --surface: rgba(22, 22, 30, 0.76);
   --surface-strong: rgba(18, 18, 24, 0.9);
   --surface-solid: #14141c;
   --backdrop: rgba(0, 0, 0, 0.4);
   --ink: #f3f3f1;
   --ink-2: #d2d2cd;
-  --muted: #a6a6af;
+  --muted: #b8b8c0;
   --line: rgba(255, 255, 255, 0.12);
 
   /* The original "on dark" tokens drive nav, hero, price panel, contact and footer */
   --on-dark: #f3f3f1;
-  --on-dark-muted: #a6a6af;
+  --on-dark-muted: #b8b8c0;
   --line-dark: rgba(255, 255, 255, 0.12);
 
-  --accent-ink: #f0b25a; /* amber for text and icons */
-  --accent-text: #e9a13b; /* amber for big display numbers */
+  --accent-ink: #f4bd6e; /* amber for text and icons */
+  --accent-text: #efac4c; /* amber for big display numbers */
   --lead: rgba(243, 243, 241, 0.76);
   --nav-bg: rgba(10, 10, 14, 0.62);
   --chip: rgba(255, 255, 255, 0.06);
@@ -36,8 +36,9 @@
   --spot: rgba(233, 161, 59, 0.16);
   --glow-text: 0 2px 28px rgba(7, 7, 11, 0.75);
 
-  --veil-mid: rgba(7, 7, 11, 0.8);
-  --veil-edge: rgba(7, 7, 11, 0.28);
+  --veil-mid: rgba(7, 7, 11, 0.9);
+  --veil-edge: rgba(7, 7, 11, 0.72);
+  --veil-soft: rgba(7, 7, 11, 0.3);
   --veil-top: rgba(7, 7, 11, 0.45);
 
   /* Depth: tight contact shadow + wide soft shadow + a hairline highlight on top */
@@ -56,21 +57,21 @@
     color-scheme: light;
 
     --bg: #f5f3ef;
-    --surface: rgba(255, 255, 255, 0.68);
+    --surface: rgba(255, 255, 255, 0.8);
     --surface-strong: rgba(255, 255, 255, 0.92);
     --surface-solid: #ffffff;
     --backdrop: rgba(30, 25, 15, 0.18);
     --ink: #16161b;
     --ink-2: #33333a;
-    --muted: #5f5f68;
+    --muted: #4f4f57;
     --line: rgba(22, 22, 30, 0.12);
 
     --on-dark: #16161b;
-    --on-dark-muted: #5f5f68;
+    --on-dark-muted: #4f4f57;
     --line-dark: rgba(22, 22, 30, 0.12);
 
-    --accent-ink: #94590a;
-    --accent-text: #a3620a;
+    --accent-ink: #6c3e04;
+    --accent-text: #8f5508;
     --lead: rgba(22, 22, 27, 0.74);
     --nav-bg: rgba(245, 243, 239, 0.7);
     --chip: rgba(22, 22, 30, 0.05);
@@ -80,8 +81,9 @@
     --spot: rgba(233, 161, 59, 0.22);
     --glow-text: 0 1px 20px rgba(245, 243, 239, 0.85);
 
-    --veil-mid: rgba(245, 243, 239, 0.82);
-    --veil-edge: rgba(245, 243, 239, 0.3);
+    --veil-mid: rgba(245, 243, 239, 0.9);
+    --veil-edge: rgba(245, 243, 239, 0.74);
+    --veil-soft: rgba(245, 243, 239, 0.3);
     --veil-top: rgba(245, 243, 239, 0.5);
 
     --shadow-sm: 0 1px 2px rgba(60, 40, 10, 0.08), 0 6px 16px rgba(60, 40, 10, 0.08);
@@ -123,8 +125,42 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 70% 80% at 50% 50%, var(--veil-mid), var(--veil-edge) 75%),
+    /* Strong behind the content column (keeps text WCAG AA even with a bright
+       object behind it); lighter outside it so the scene stays vivid on wide
+       screens. On phones the column is the whole width. */
+    linear-gradient(
+      to right,
+      var(--veil-soft),
+      var(--veil-edge) calc(50% - 640px),
+      var(--veil-mid) 50%,
+      var(--veil-edge) calc(50% + 640px),
+      var(--veil-soft)
+    ),
     linear-gradient(to bottom, var(--veil-top), transparent 20%, transparent 80%, var(--veil-top));
+}
+
+/* ─── Skip link: first thing a keyboard user reaches ─── */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 200;
+  padding: 0.7rem 1.1rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0f0f0f;
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+  transform: translateY(-160%);
+  transition: transform 0.2s ease;
+}
+
+.skip-link:focus-visible {
+  transform: none;
+}
+
+main:focus {
+  outline: none;
 }
 
 /* ─── Sections sit on the scene ─── */
@@ -565,6 +601,57 @@ body::before {
   color: var(--muted);
   padding: 0 2.5rem 1.5rem 0;
   max-width: 60ch;
+}
+
+/* ─── Testimonials (shown once real quotes are added) ─── */
+.quotes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.25rem;
+}
+
+.quote {
+  padding: 2.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+  overflow: hidden;
+}
+
+.quote-mark {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 4rem;
+  line-height: 0.6;
+  color: var(--accent-text);
+  margin-bottom: 1rem;
+}
+
+.quote blockquote p {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 300;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+.quote figcaption {
+  display: flex;
+  flex-direction: column;
+  margin-top: 1.5rem;
+  font-size: 0.9375rem;
+}
+
+.quote figcaption span,
+.quote figcaption a {
+  color: var(--muted);
+}
+
+.quote figcaption a:hover {
+  color: var(--accent-ink);
 }
 
 /* ─── Without JS: undo the hidden starting state of animated elements ─── */

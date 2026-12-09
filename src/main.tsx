@@ -3,6 +3,10 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import './index.css'
 import './theme.css'
 import App from './App.tsx'
+import { inject } from '@vercel/analytics'
+
+// Cookie-free page-view analytics (enable "Web Analytics" for the project in Vercel).
+inject()
 
 const root = document.getElementById('root')!
 const app = (

@@ -76,6 +76,7 @@ export default function Projects() {
           </Stagger>
           <Btn href="https://doublegreen.ca/" target="_blank" rel="noreferrer" className="btn-dark">
             Visit doublegreen.ca <span className="arrow" aria-hidden>↗&#xFE0E;</span>
+            <span className="sr-only"> (opens in new tab)</span>
           </Btn>
         </Spotlight>
 
@@ -104,6 +105,7 @@ export default function Projects() {
               <div className="row-meta">
                 <span className="pill">Concept</span>
                 <span className="arrow" aria-hidden>↗&#xFE0E;</span>
+                <span className="sr-only"> (opens in new tab)</span>
               </div>
             </m.a>
           ))}
