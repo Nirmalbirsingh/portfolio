@@ -175,6 +175,7 @@ main:focus {
 }
 
 .hero {
+  min-height: 100vh; /* fallback for browsers without svh */
   min-height: 100svh;
   display: flex;
   align-items: center;
@@ -334,6 +335,7 @@ main:focus {
   top: calc(var(--nav-h) + 0.6rem);
   left: var(--gutter);
   right: var(--gutter);
+  max-height: calc(100vh - var(--nav-h) - 1.5rem); /* fallback for browsers without svh */
   max-height: calc(100svh - var(--nav-h) - 1.5rem);
   overflow: auto;
   padding: 0.5rem var(--panel-pad) var(--panel-pad);
@@ -613,7 +615,9 @@ main:focus {
 /* ─── Testimonials (shown once real quotes are added) ─── */
 .quotes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  /* min() lets a card shrink below 300px on very small phones instead of
+     pushing the page sideways */
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 1.25rem;
 }
 
@@ -684,9 +688,12 @@ html:not(.js) .faq-a {
     --radius: 16px;
   }
 
-  /* One column: no right borders, a divider under every card but the last */
+  /* One column: no right borders, a divider under every card but the last.
+     The nth-last-child selector is repeated here so it outranks the
+     two-column rule that removes the bottom border of the last row. */
   .service,
-  .service:nth-child(even) {
+  .service:nth-child(even),
+  .service:nth-last-child(-n + 2) {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
@@ -702,6 +709,14 @@ html:not(.js) .faq-a {
   .faq-a p {
     padding-right: 0;
   }
+
+  .quote {
+    padding: var(--panel-pad);
+  }
+
+  .quote blockquote p {
+    font-size: 1.125rem;
+  }
 }
 
 /* ─── Phones in landscape: short screens get a compact layout ─── */
@@ -711,23 +726,26 @@ html:not(.js) .faq-a {
     --nav-h: 52px;
   }
 
+  /* Tighter spacing and a wider intro (2 lines instead of 3) bring the
+     "Get a free quote" button onto the first screen */
   .hero {
     min-height: auto;
-    padding: calc(var(--nav-h) + 2rem) 0 2.5rem;
+    padding: calc(var(--nav-h) + 1.25rem) 0 2.5rem;
   }
 
   .badge {
-    margin-bottom: 1.25rem;
+    margin-bottom: 0.875rem;
   }
 
   .h1 {
     font-size: clamp(2.4rem, 5.4vw, 3.4rem);
     max-width: 18ch;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
   }
 
   .hero .lead {
-    margin-bottom: 1.5rem;
+    max-width: 62ch;
+    margin-bottom: 1.25rem;
   }
 
   .stats {
@@ -746,13 +764,24 @@ html:not(.js) .faq-a {
     margin-bottom: 2rem;
   }
 
+  /* Menu links in two columns so the whole menu fits without scrolling */
+  .mobile-menu ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.75rem;
+  }
+
   .mobile-menu li a {
-    padding: 0.6rem 0;
-    font-size: 1.2rem;
+    padding: 0.5rem 0;
+    font-size: 1.15rem;
   }
 
   .menu-cta {
-    margin-top: 0.9rem;
+    margin-top: 0.75rem;
+  }
+
+  .menu-meta {
+    margin-top: 0.6rem;
   }
 }
 

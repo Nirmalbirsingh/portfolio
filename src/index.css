@@ -700,8 +700,14 @@ a.row:active {
   font-size: 0.9375rem;
 }
 
+/* The label never squeezes onto two lines; a long value wraps on the right */
 .facts li span:first-child {
   color: var(--muted);
+  flex-shrink: 0;
+}
+
+.facts li span:last-child {
+  text-align: right;
 }
 
 /* ─── FAQ ─── */
@@ -857,6 +863,12 @@ a.row:active {
   .contact {
     gap: 2.5rem;
   }
+
+  /* Three columns get too narrow on tablets (about 20 letters a line) */
+  .case-steps {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
 }
 
 @media (max-width: 720px) {
@@ -938,6 +950,7 @@ a.row:active {
 
   .facts li span:last-child {
     font-weight: 500;
+    text-align: left;
   }
 
   .section-head {
@@ -945,7 +958,6 @@ a.row:active {
   }
 
   .grid-2,
-  .case-steps,
   .steps,
   .includes ul {
     grid-template-columns: 1fr;
@@ -971,10 +983,6 @@ a.row:active {
     gap: 2rem;
   }
 
-  .case-steps {
-    gap: 1.5rem;
-  }
-
   .case .btn {
     width: 100%;
   }
@@ -982,6 +990,14 @@ a.row:active {
   .row {
     grid-template-columns: 1fr;
     gap: 0.75rem;
+  }
+}
+
+/* Narrow phones (most Androids are 360px): the email and LinkedIn
+   addresses fit on one line instead of breaking mid-word */
+@media (max-width: 400px) {
+  .contact-list strong {
+    font-size: 0.9375rem;
   }
 }
 
