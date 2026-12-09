@@ -9,6 +9,7 @@ import About from './components/About';
 import Faq from './components/Faq';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
+import Scene3D from './scene/Scene3D';
 
 export default function App() {
   useEffect(() => {
@@ -28,6 +29,7 @@ export default function App() {
 
   return (
     <>
+      <Scene3D />
       <Nav />
       <main>
         <Hero />
