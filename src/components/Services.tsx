@@ -1,3 +1,7 @@
+import { Reveal, Stagger } from '../motion/Reveal';
+import { Spotlight } from '../motion/Spotlight';
+import { rise } from '../motion/presets';
+
 const services = [
   {
     title: 'Business websites',
@@ -21,21 +25,21 @@ export default function Services() {
   return (
     <section id="services" className="section">
       <div className="container">
-        <div className="section-head reveal">
+        <Reveal className="section-head">
           <div>
             <p className="eyebrow">Services</p>
             <h2 className="h2">What I can do for your business</h2>
           </div>
-        </div>
-        <div className="grid-2 reveal">
+        </Reveal>
+        <Stagger className="grid-2" step={0.1}>
           {services.map((s, i) => (
-            <div key={s.title} className="service">
+            <Spotlight key={s.title} className="service" data-reveal variants={rise}>
               <span className="num">{String(i + 1).padStart(2, '0')}</span>
               <h3 className="h3">{s.title}</h3>
               <p>{s.desc}</p>
-            </div>
+            </Spotlight>
           ))}
-        </div>
+        </Stagger>
       </div>
     </section>
   );

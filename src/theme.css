@@ -1,0 +1,498 @@
+/* ─────────────────────────────────────────────
+   Theme + depth layer. Loaded after index.css.
+   - Dark and light palettes that follow the device (prefers-color-scheme)
+   - Glass panels with real padding and layered shadows
+   - Styles for the Framer Motion pieces (nav pill, progress bar, FAQ, spotlight)
+   Without WebGL the page is still a readable themed site.
+   ───────────────────────────────────────────── */
+
+/* ─── Palettes ─── */
+:root {
+  color-scheme: dark;
+
+  --bg: #07070b;
+  --surface: rgba(22, 22, 30, 0.58);
+  --surface-solid: #14141c;
+  --ink: #f3f3f1;
+  --ink-2: #d2d2cd;
+  --muted: #a6a6af;
+  --line: rgba(255, 255, 255, 0.12);
+
+  /* The original "on dark" tokens drive nav, hero, price panel, contact and footer */
+  --on-dark: #f3f3f1;
+  --on-dark-muted: #a6a6af;
+  --line-dark: rgba(255, 255, 255, 0.12);
+
+  --accent-ink: #f0b25a; /* amber for text and icons */
+  --accent-text: #e9a13b; /* amber for big display numbers */
+  --lead: rgba(243, 243, 241, 0.76);
+  --nav-bg: rgba(10, 10, 14, 0.62);
+  --chip: rgba(255, 255, 255, 0.06);
+  --solid-bg: #f3f3f1;
+  --solid-fg: #0f0f0f;
+  --price-main-bg: rgba(0, 0, 0, 0.32);
+  --spot: rgba(233, 161, 59, 0.16);
+  --glow-text: 0 2px 28px rgba(7, 7, 11, 0.75);
+
+  --veil-mid: rgba(7, 7, 11, 0.8);
+  --veil-edge: rgba(7, 7, 11, 0.28);
+  --veil-top: rgba(7, 7, 11, 0.45);
+
+  /* Depth: tight contact shadow + wide soft shadow + a hairline highlight on top */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px rgba(0, 0, 0, 0.3), 0 28px 56px -12px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.3), 0 16px 32px rgba(0, 0, 0, 0.35), 0 44px 90px -16px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+
+  --radius: 18px;
+  --panel-pad: 1.75rem;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+
+    --bg: #f5f3ef;
+    --surface: rgba(255, 255, 255, 0.68);
+    --surface-solid: #ffffff;
+    --ink: #16161b;
+    --ink-2: #33333a;
+    --muted: #5f5f68;
+    --line: rgba(22, 22, 30, 0.12);
+
+    --on-dark: #16161b;
+    --on-dark-muted: #5f5f68;
+    --line-dark: rgba(22, 22, 30, 0.12);
+
+    --accent-ink: #94590a;
+    --accent-text: #a3620a;
+    --lead: rgba(22, 22, 27, 0.74);
+    --nav-bg: rgba(245, 243, 239, 0.7);
+    --chip: rgba(22, 22, 30, 0.05);
+    --solid-bg: #16161b;
+    --solid-fg: #f5f3ef;
+    --price-main-bg: rgba(255, 255, 255, 0.5);
+    --spot: rgba(233, 161, 59, 0.22);
+    --glow-text: 0 1px 20px rgba(245, 243, 239, 0.85);
+
+    --veil-mid: rgba(245, 243, 239, 0.82);
+    --veil-edge: rgba(245, 243, 239, 0.3);
+    --veil-top: rgba(245, 243, 239, 0.5);
+
+    --shadow-sm: 0 1px 2px rgba(60, 40, 10, 0.08), 0 6px 16px rgba(60, 40, 10, 0.08);
+    --shadow-md: 0 1px 2px rgba(60, 40, 10, 0.07), 0 8px 20px rgba(60, 40, 10, 0.08),
+      0 28px 56px -14px rgba(60, 40, 10, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --shadow-lg: 0 2px 4px rgba(60, 40, 10, 0.08), 0 16px 32px rgba(60, 40, 10, 0.1),
+      0 44px 90px -18px rgba(60, 40, 10, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  background: transparent;
+}
+
+/* ─── 3D canvas + readability veil ─── */
+.scene3d {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.scene3d.ready {
+  opacity: 1;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 80% at 50% 50%, var(--veil-mid), var(--veil-edge) 75%),
+    linear-gradient(to bottom, var(--veil-top), transparent 20%, transparent 80%, var(--veil-top));
+}
+
+/* ─── Sections sit on the scene ─── */
+.hero,
+.dark,
+.footer {
+  background: transparent;
+}
+
+.hero {
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+}
+
+.hero > .container {
+  width: 100%;
+}
+
+.section,
+.dark {
+  border-top-color: var(--line);
+}
+
+/* Text sitting directly on the scene gets a faint halo for contrast */
+.h1,
+.h2,
+.lead {
+  text-shadow: var(--glow-text);
+}
+
+.hero .lead,
+.dark .lead {
+  color: var(--lead);
+}
+
+.h1 em,
+.stat-num,
+.price strong,
+.dark .h2 em {
+  color: var(--accent-text);
+}
+
+.num,
+.check {
+  color: var(--accent-ink);
+}
+
+.hero .badge {
+  background: var(--chip);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ─── Nav ─── */
+.nav {
+  background: var(--nav-bg);
+  box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.35);
+}
+
+.nav-links {
+  gap: 0.25rem;
+}
+
+.nav-links a {
+  position: relative;
+  display: block;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+}
+
+.nav-label {
+  position: relative;
+  z-index: 1;
+}
+
+.nav-links a[data-active='true'] {
+  color: var(--on-dark);
+}
+
+.nav-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--accent), #ffd08a);
+  box-shadow: 0 0 12px rgba(233, 161, 59, 0.6);
+}
+
+/* ─── Buttons (motion handles transform; CSS handles colour + glow) ─── */
+.btn {
+  transition: background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.3s;
+}
+
+.btn:active {
+  transform: none;
+}
+
+.btn-primary {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 26px -8px rgba(233, 161, 59, 0.6);
+}
+
+.btn-primary:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(0, 0, 0, 0.2), 0 16px 34px -8px rgba(233, 161, 59, 0.75);
+}
+
+.btn-outline-light {
+  background: var(--chip);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-dark {
+  background: var(--solid-bg);
+  color: var(--solid-fg);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-dark:hover {
+  background: var(--solid-bg);
+  box-shadow: var(--shadow-md);
+}
+
+/* ─── Glass panels ─── */
+.case,
+.price-card,
+.rows,
+.faq-list,
+.contact-list,
+.grid-2 {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+
+.case,
+.price-card,
+.rows,
+.faq-list,
+.contact-list,
+.service {
+  background: var(--surface);
+}
+
+.grid-2 {
+  overflow: hidden;
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+
+.service {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.service:nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+
+.service:nth-child(even) {
+  border-right: 0;
+}
+
+/* Lists inside panels need their own inset: this is what stops text hugging the edge */
+.rows,
+.faq-list,
+.contact-list {
+  padding: 0 var(--panel-pad);
+  border-top: 1px solid var(--line);
+}
+
+.row:last-child,
+.faq-item:last-child,
+.contact-list a:last-child {
+  border-bottom: 0;
+}
+
+.contact-list a {
+  padding: 0.25rem 0;
+}
+
+.price-card {
+  overflow: hidden;
+}
+
+.price-main {
+  background: var(--price-main-bg);
+}
+
+.case {
+  overflow: hidden;
+}
+
+/* ─── Cursor spotlight ─── */
+.spot-host {
+  position: relative;
+}
+
+.spot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.spot-host:hover > .spot {
+  opacity: 1;
+}
+
+/* ─── Process: the top rule draws itself in ─── */
+.step {
+  position: relative;
+  border-top: 0;
+}
+
+.step-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  box-shadow: 0 0 14px rgba(233, 161, 59, 0.45);
+}
+
+/* ─── FAQ accordion (animated by Framer Motion) ─── */
+.faq-item {
+  border-bottom: 1px solid var(--line);
+}
+
+.faq-heading {
+  margin: 0;
+  font: inherit;
+}
+
+.faq-q {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  width: 100%;
+  padding: 1.4rem 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s;
+}
+
+.faq-q:hover,
+.faq-item[data-open='true'] .faq-q {
+  color: var(--accent-ink);
+}
+
+.faq-q:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.faq-item[data-open='true'] .plus::before,
+.faq-item[data-open='true'] .plus::after {
+  background: var(--accent-ink);
+}
+
+.faq-item[data-open='true'] .plus::after {
+  transform: rotate(0deg);
+}
+
+.faq-a {
+  overflow: hidden;
+}
+
+.faq-a p {
+  color: var(--muted);
+  padding: 0 2.5rem 1.5rem 0;
+  max-width: 60ch;
+}
+
+/* ─── Without JS: undo the hidden starting state of animated elements ─── */
+html:not(.js) [data-reveal] {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+html:not(.js) path[data-reveal] {
+  stroke-dasharray: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+html:not(.js) .faq-a {
+  height: auto !important;
+  opacity: 1 !important;
+}
+
+/* ─── Small screens: keep panels as floating cards with comfortable insets ─── */
+@media (max-width: 720px) {
+  :root {
+    --panel-pad: 1.25rem;
+    --radius: 16px;
+  }
+
+  /* One column: no right borders, a divider under every card but the last */
+  .service,
+  .service:nth-child(even) {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .service:last-child {
+    border-bottom: 0;
+  }
+
+  .faq-q {
+    font-size: 1.1rem;
+  }
+
+  .faq-a p {
+    padding-right: 0;
+  }
+}
+
+/* ─── Accessibility preferences ─── */
+@media (prefers-reduced-transparency: reduce) {
+  .case,
+  .price-card,
+  .rows,
+  .faq-list,
+  .contact-list,
+  .service,
+  .grid-2 {
+    background: var(--surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .scene3d {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene3d {
+    transition: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --line: rgba(128, 128, 128, 0.6);
+  }
+}

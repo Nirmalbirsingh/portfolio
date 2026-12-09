@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { LazyMotion, MotionConfig } from 'framer-motion';
 import Nav from './components/Nav';
 import Hero from './components/Hero';
 import Services from './components/Services';
@@ -11,37 +11,28 @@ import Contact from './components/Contact';
 import Footer from './components/Footer';
 import Scene3D from './scene/Scene3D';
 
-export default function App() {
-  useEffect(() => {
-    const obs = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add('visible');
-            obs.unobserve(e.target);
-          }
-        }),
-      { threshold: 0.08, rootMargin: '0px 0px -40px 0px' }
-    );
-    document.querySelectorAll('.reveal').forEach((el) => obs.observe(el));
-    return () => obs.disconnect();
-  }, []);
+// The animation engine loads after first paint (see motion/features.ts).
+const loadFeatures = () => import('./motion/features').then((mod) => mod.default);
 
+export default function App() {
   return (
-    <>
-      <Scene3D />
-      <Nav />
-      <main>
-        <Hero />
-        <Projects />
-        <Services />
-        <Process />
-        <Pricing />
-        <About />
-        <Faq />
-        <Contact />
-      </main>
-      <Footer />
-    </>
+    <LazyMotion features={loadFeatures} strict>
+      {/* "user": people who ask their device for less motion get fades only, no movement. */}
+      <MotionConfig reducedMotion="user">
+        <Scene3D />
+        <Nav />
+        <main>
+          <Hero />
+          <Projects />
+          <Services />
+          <Process />
+          <Pricing />
+          <About />
+          <Faq />
+          <Contact />
+        </main>
+        <Footer />
+      </MotionConfig>
+    </LazyMotion>
   );
 }

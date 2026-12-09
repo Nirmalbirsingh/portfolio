@@ -1,3 +1,9 @@
+import { m } from 'framer-motion';
+import { Btn } from '../motion/Btn';
+import { Item, Reveal, Stagger } from '../motion/Reveal';
+import { Spotlight } from '../motion/Spotlight';
+import { rise, spring } from '../motion/presets';
+
 const steps = [
   {
     label: 'The problem',
@@ -35,14 +41,21 @@ export default function Projects() {
   return (
     <section id="work" className="section">
       <div className="container">
-        <div className="section-head reveal">
+        <Reveal className="section-head">
           <div>
             <p className="eyebrow">Work</p>
             <h2 className="h2">Selected work</h2>
           </div>
-        </div>
+        </Reveal>
 
-        <article className="case reveal">
+        <Spotlight
+          className="case"
+          data-reveal
+          variants={rise}
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.15 }}
+        >
           <div className="case-top">
             <div>
               <p className="case-kind">Client project · Produce business</p>
@@ -53,26 +66,37 @@ export default function Projects() {
               Live
             </span>
           </div>
-          <div className="case-steps">
+          <Stagger className="case-steps" step={0.12} delay={0.15}>
             {steps.map((s) => (
-              <div key={s.label}>
+              <Item key={s.label}>
                 <p className="case-label">{s.label}</p>
                 <p>{s.text}</p>
-              </div>
+              </Item>
             ))}
-          </div>
-          <a href="https://doublegreen.ca/" target="_blank" rel="noreferrer" className="btn btn-dark">
+          </Stagger>
+          <Btn href="https://doublegreen.ca/" target="_blank" rel="noreferrer" className="btn-dark">
             Visit doublegreen.ca <span className="arrow" aria-hidden>↗&#xFE0E;</span>
-          </a>
-        </article>
+          </Btn>
+        </Spotlight>
 
-        <div className="list-head reveal">
+        <Reveal className="list-head">
           <h3 className="h3">Concept designs</h3>
           <p>Designed to show local businesses what’s possible. Not paid client work.</p>
-        </div>
-        <div className="rows reveal">
+        </Reveal>
+        <Stagger className="rows" step={0.08}>
           {concepts.map((c) => (
-            <a key={c.name} href={c.href} target="_blank" rel="noreferrer" className="row">
+            <m.a
+              key={c.name}
+              href={c.href}
+              target="_blank"
+              rel="noreferrer"
+              className="row"
+              data-reveal
+              variants={rise}
+              whileHover={{ x: 6 }}
+              whileTap={{ scale: 0.99 }}
+              transition={spring}
+            >
               <div>
                 <p className="row-title">{c.name}</p>
                 <p>{c.desc}</p>
@@ -81,9 +105,9 @@ export default function Projects() {
                 <span className="pill">Concept</span>
                 <span className="arrow" aria-hidden>↗&#xFE0E;</span>
               </div>
-            </a>
+            </m.a>
           ))}
-          <div className="row">
+          <Item className="row">
             <div>
               <p className="row-title">HydroFlow</p>
               <p>A native iPhone and Apple Watch app that tracks daily water intake with HealthKit.</p>
@@ -91,8 +115,8 @@ export default function Projects() {
             <div className="row-meta">
               <span className="pill">In progress</span>
             </div>
-          </div>
-        </div>
+          </Item>
+        </Stagger>
       </div>
     </section>
   );

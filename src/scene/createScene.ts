@@ -1,10 +1,69 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const AMBER = 0xe9a13b;
-const NIGHT = 0x07070b;
+
+// ─── Themes: the scene follows the device's light/dark setting ───
+interface Theme {
+  bg: number; // matches the page background so fog melts into it
+  exposure: number;
+  env: number; // strength of the reflections on metal
+  ambient: number;
+  sun: number;
+  glow: number; // amber light that follows the camera
+  cool: number;
+  amber: number;
+  ink: number; // line work and small details
+  ceramic: number;
+  ceramicMetal: number;
+  ceramicRough: number;
+  dust: number;
+  dustOpacity: number;
+  additive: boolean; // glowing light on dark, soft tint on light
+  halo: number;
+}
+
+const DARK: Theme = {
+  bg: 0x07070b,
+  exposure: 1,
+  env: 0.6,
+  ambient: 0.3,
+  sun: 1.4,
+  glow: 110,
+  cool: 50,
+  amber: AMBER,
+  ink: 0xffffff,
+  ceramic: 0x1b1b26,
+  ceramicMetal: 0.7,
+  ceramicRough: 0.28,
+  dust: 0xffe2b0,
+  dustOpacity: 0.85,
+  additive: true,
+  halo: 0.5,
+};
+
+const LIGHT: Theme = {
+  bg: 0xf5f3ef,
+  exposure: 1.05,
+  env: 1,
+  ambient: 0.8,
+  sun: 1.1,
+  glow: 60,
+  cool: 20,
+  amber: 0xb8700f,
+  ink: 0x1a1a22,
+  ceramic: 0xeee9df,
+  ceramicMetal: 0.05,
+  ceramicRough: 0.4,
+  dust: 0xa9690c,
+  dustOpacity: 0.55,
+  additive: false,
+  halo: 0.3,
+};
 
 // Where the camera sits (z) when each section is centred in the viewport.
-// The scene objects below are placed ~8 units in front of these anchors.
+// The objects below are placed ~8 units in front of these anchors.
 const ANCHORS: [id: string, z: number][] = [
   ['top', 8],
   ['work', -6],
@@ -26,6 +85,7 @@ interface Floater {
   phase: number;
   scale: number;
   hover: number;
+  tick?: (t: number) => void;
 }
 
 // Small seeded RNG so the scene looks the same on every load.
@@ -42,48 +102,133 @@ function rng(seed: number) {
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+// Soft round sprite used for the dust and the glows.
+function softDot() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function createScene(canvas: HTMLCanvasElement): () => void {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const small = window.matchMedia('(max-width: 700px)').matches;
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
   const rand = rng(7);
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
     alpha: true,
-    antialias: !small,
+    antialias: true,
     powerPreference: 'high-performance',
   });
   renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.75 : 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(NIGHT, 9, 40);
+  scene.fog = new THREE.Fog(DARK.bg, 9, 40);
+
+  // Image-based lighting: gives the metal something to reflect.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const envTarget = pmrem.fromScene(room, 0.04);
+  room.dispose();
+  scene.environment = envTarget.texture;
 
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 120);
   camera.position.set(0, 0, 8);
 
   // ─── Lights ───
-  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  const ambient = new THREE.AmbientLight(0xffffff, 0.3);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   sun.position.set(4, 6, 6);
-  scene.add(sun);
-  const glow = new THREE.PointLight(AMBER, 120, 0, 2);
-  scene.add(glow);
-  const cool = new THREE.PointLight(0x6aa5ff, 60, 0, 2);
-  scene.add(cool);
+  const glow = new THREE.PointLight(AMBER, 110, 0, 2);
+  const cool = new THREE.PointLight(0x6aa5ff, 50, 0, 2);
+  scene.add(ambient, sun, glow, cool);
 
-  // ─── Materials ───
-  const wire = (color = AMBER, opacity = 0.85) =>
-    new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity });
-  const dark = () => new THREE.MeshStandardMaterial({ color: 0x181822, metalness: 0.7, roughness: 0.3 });
-  const gold = () =>
-    new THREE.MeshStandardMaterial({
-      color: AMBER,
-      metalness: 0.85,
-      roughness: 0.28,
-      emissive: AMBER,
-      emissiveIntensity: 0.1,
+  // ─── Themed materials: every colour that changes between light and dark ───
+  const themeFns: Array<(t: Theme) => void> = [];
+  const pick = (t: Theme, kind: 'amber' | 'ink') => (kind === 'amber' ? t.amber : t.ink);
+
+  const basic = (kind: 'amber' | 'ink', opacity = 1) => {
+    const m = new THREE.MeshBasicMaterial({ transparent: opacity < 1, opacity, toneMapped: false });
+    themeFns.push((t) => m.color.setHex(pick(t, kind)));
+    return m;
+  };
+  const wire = (kind: 'amber' | 'ink', opacity: number) => {
+    const m = basic(kind, opacity);
+    m.wireframe = true;
+    m.transparent = true;
+    return m;
+  };
+  const edge = (kind: 'amber' | 'ink') => {
+    const m = new THREE.LineBasicMaterial({ toneMapped: false });
+    themeFns.push((t) => m.color.setHex(pick(t, kind)));
+    return m;
+  };
+  const ceramic = (flat = false) => {
+    const m = new THREE.MeshPhysicalMaterial({ clearcoat: 0.5, clearcoatRoughness: 0.25, flatShading: flat });
+    themeFns.push((t) => {
+      m.color.setHex(t.ceramic);
+      m.metalness = t.ceramicMetal;
+      m.roughness = t.ceramicRough;
     });
+    return m;
+  };
+  const gold = (flat = false) =>
+    new THREE.MeshPhysicalMaterial({
+      color: AMBER,
+      metalness: 1,
+      roughness: flat ? 0.2 : 0.22,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.15,
+      envMapIntensity: 1.25,
+      flatShading: flat,
+    });
+  // Amber-tinted glass for shells.
+  const glass = () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffd9a0,
+      transparent: true,
+      opacity: 0.15,
+      roughness: 0.05,
+      metalness: 0,
+      clearcoat: 1,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.4,
+      depthWrite: false,
+    });
+
+  const dotTex = softDot();
+  function makeGlow(scale: number, strength: number) {
+    const m = new THREE.SpriteMaterial({
+      map: dotTex,
+      color: AMBER,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    });
+    themeFns.push((t) => {
+      m.blending = t.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+      m.opacity = t.halo * strength;
+      m.color.setHex(t.additive ? AMBER : 0xf0b25a);
+      m.needsUpdate = true;
+    });
+    const s = new THREE.Sprite(m);
+    s.scale.setScalar(scale);
+    s.raycast = () => {}; // big soft sprites must not catch the pointer
+    return s;
+  }
 
   const floaters: Floater[] = [];
   function add(
@@ -91,7 +236,13 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
     x: number,
     y: number,
     z: number,
-    opts: { spin?: [number, number, number]; sway?: number; bob?: number; scale?: number } = {}
+    opts: {
+      spin?: [number, number, number];
+      sway?: number;
+      bob?: number;
+      scale?: number;
+      tick?: (t: number) => void;
+    } = {}
   ) {
     obj.position.set(x, y, z);
     obj.scale.setScalar(opts.scale ?? 1);
@@ -106,74 +257,108 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
       phase: rand() * Math.PI * 2,
       scale: opts.scale ?? 1,
       hover: 0,
+      tick: opts.tick,
     });
     return obj;
   }
 
-  // ─── Hero: wireframe shell around a gold core ───
+  // ─── Hero: a polished gold knot inside a glass sphere, with orbiting rings ───
   {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.8, 1), wire()));
-    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 0), gold()));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.025, 12, 120), wire(0xffffff, 0.35));
-    ring.rotation.x = Math.PI / 2.4;
-    g.add(ring);
-    add(g, 3.6, 0.5, -1, { spin: [0.05, 0.2, 0.02], scale: 1.1 });
-    add(new THREE.Mesh(new THREE.OctahedronGeometry(0.45), gold()), -4.2, -2.2, 2, { spin: [0.5, 0.6, 0] });
-    add(new THREE.Mesh(new THREE.TetrahedronGeometry(0.4), wire(0xffffff, 0.5)), -3.2, 2.6, 0, { spin: [0.4, 0.3, 0] });
+    g.add(new THREE.Mesh(new THREE.TorusKnotGeometry(0.85, 0.28, 300, 56, 2, 3), gold()));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(1.95, 72, 56), glass()));
+    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(2.0, 2), wire('amber', 0.22)));
+
+    const pivots: THREE.Group[] = [];
+    [
+      { r: 2.75, tilt: [1.2, 0.3], speed: 0.55 },
+      { r: 3.2, tilt: [-0.7, 0.9], speed: -0.35 },
+    ].forEach(({ r, tilt, speed }, i) => {
+      const tiltGroup = new THREE.Group();
+      tiltGroup.rotation.set(tilt[0], tilt[1], 0);
+      const pivot = new THREE.Group();
+      pivot.userData.speed = speed;
+      pivot.add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 8, 160), basic('ink', 0.45)));
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(i ? 0.06 : 0.09, 20, 16), gold());
+      bead.position.x = r;
+      pivot.add(bead);
+      tiltGroup.add(pivot);
+      g.add(tiltGroup);
+      pivots.push(pivot);
+    });
+
+    const halo = makeGlow(12, 1);
+    halo.position.z = -1.6;
+    g.add(halo);
+
+    add(g, 3.6, 0.5, -1, {
+      spin: [0.04, 0.16, 0.015],
+      scale: 1.1,
+      tick: (t) => pivots.forEach((p) => (p.rotation.z = t * (p.userData.speed as number))),
+    });
+
+    add(new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), gold(true)), -4.2, -2.2, 2, { spin: [0.5, 0.6, 0] });
+    add(new THREE.Mesh(new THREE.TetrahedronGeometry(0.4), ceramic(true)), -3.2, 2.6, 0, { spin: [0.4, 0.3, 0] });
   }
 
   // ─── Work: floating browser windows ───
-  function makeWindow(accent: number): THREE.Group {
+  function makeWindow(accent: 'amber' | 'ink'): THREE.Group {
     const g = new THREE.Group();
-    const bodyGeo = new THREE.BoxGeometry(3.4, 2.2, 0.08);
-    g.add(new THREE.Mesh(bodyGeo, dark()));
-    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeo), new THREE.LineBasicMaterial({ color: accent })));
+    const bodyGeo = new RoundedBoxGeometry(3.4, 2.2, 0.1, 5, 0.07);
+    g.add(new THREE.Mesh(bodyGeo, ceramic()));
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeo, 40), edge(accent)));
 
-    const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(3.4, 0.3, 0.1),
-      new THREE.MeshStandardMaterial({ color: 0x242432, metalness: 0.5, roughness: 0.4 })
-    );
-    bar.position.y = 0.95;
+    const bar = new THREE.Mesh(new RoundedBoxGeometry(3.3, 0.26, 0.04, 3, 0.02), basic('ink', 0.1));
+    bar.position.set(0, 0.95, 0.055);
     g.add(bar);
 
-    [accent, 0x8a8a96, 0x8a8a96].forEach((c, i) => {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), new THREE.MeshBasicMaterial({ color: c }));
-      dot.position.set(-1.5 + i * 0.15, 0.95, 0.07);
+    (['amber', 'ink', 'ink'] as const).forEach((c, i) => {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), basic(c, i ? 0.5 : 1));
+      dot.position.set(-1.5 + i * 0.14, 0.95, 0.08);
       g.add(dot);
     });
 
     [2.4, 1.9, 2.9, 1.3].forEach((w, i) => {
-      const line = new THREE.Mesh(
-        new THREE.BoxGeometry(w, 0.1, 0.06),
-        new THREE.MeshBasicMaterial({ color: i === 0 ? accent : 0x4a4a58 })
-      );
+      const line = new THREE.Mesh(new RoundedBoxGeometry(w, 0.09, 0.04, 2, 0.02), basic(i === 0 ? 'amber' : 'ink', i === 0 ? 1 : 0.35));
       line.position.set(-1.5 + w / 2, 0.5 - i * 0.3, 0.06);
       g.add(line);
     });
 
-    const button = new THREE.Mesh(new THREE.BoxGeometry(1, 0.34, 0.08), new THREE.MeshBasicMaterial({ color: accent }));
-    button.position.set(0.95, -0.78, 0.06);
+    const card = new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.7, 0.04, 3, 0.04), basic('ink', 0.12));
+    card.position.set(0.95, -0.55, 0.06);
+    g.add(card);
+    const button = new THREE.Mesh(new RoundedBoxGeometry(0.8, 0.26, 0.05, 3, 0.1), basic('amber'));
+    button.position.set(-1.0, -0.8, 0.065);
     g.add(button);
     return g;
   }
-  add(makeWindow(AMBER), -4.4, 1.1, -14, { sway: 0.28, bob: 0.2 }).rotation.y = 0.35;
-  add(makeWindow(0xf3f3f1), 4.6, -1.2, -17, { sway: 0.25, bob: 0.25 }).rotation.y = -0.4;
-  add(makeWindow(0xffc66d), -3.8, -2.2, -21, { sway: 0.3, bob: 0.3, scale: 0.8 }).rotation.y = 0.25;
+  add(makeWindow('amber'), -4.4, 1.1, -14, { sway: 0.28, bob: 0.2 }).rotation.y = 0.35;
+  add(makeWindow('ink'), 4.6, -1.2, -17, { sway: 0.25, bob: 0.25 }).rotation.y = -0.4;
+  add(makeWindow('amber'), -3.8, -2.2, -21, { sway: 0.3, bob: 0.3, scale: 0.8 }).rotation.y = 0.25;
 
   // ─── Services: a small gallery of solids ───
   {
-    const octa = new THREE.Group();
-    octa.add(new THREE.Mesh(new THREE.OctahedronGeometry(1.2), dark()));
-    octa.add(new THREE.Mesh(new THREE.OctahedronGeometry(1.25), wire()));
-    add(octa, -4.2, 0.8, -25, { spin: [0.15, 0.3, 0] });
+    // A planet with a ring
+    const planet = new THREE.Group();
+    planet.add(new THREE.Mesh(new THREE.SphereGeometry(0.95, 64, 48), ceramic()));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.05, 20, 140), gold());
+    ring.rotation.x = Math.PI / 2.3;
+    planet.add(ring);
+    add(planet, -4.2, 0.8, -25, { spin: [0.04, 0.25, 0.02] });
 
-    add(new THREE.Mesh(new THREE.TorusKnotGeometry(0.8, 0.26, 120, 14), gold()), 4.3, 1.4, -26, { spin: [0.2, 0.35, 0] });
-    add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.9), wire(0xffffff, 0.6)), 3.6, -2, -29, { spin: [0.3, 0.2, 0.1] });
-    add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 0), dark()), -3.4, -2.4, -28, { spin: [0.35, 0.25, 0] });
+    add(new THREE.Mesh(new THREE.TorusKnotGeometry(0.75, 0.24, 200, 24), gold()), 4.3, 1.4, -26, { spin: [0.2, 0.35, 0] });
+
+    const crystal = new THREE.Group();
+    crystal.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), gold(true)));
+    crystal.add(new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0), wire('ink', 0.35)));
+    add(crystal, 3.6, -2, -29, { spin: [0.3, 0.2, 0.1] });
+
+    add(new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.95, 0.95, 6, 0.18), ceramic()), -3.4, -2.4, -28, {
+      spin: [0.35, 0.25, 0],
+    });
   }
 
-  // ─── Process: four spheres on a winding line ───
+  // ─── Process: four spheres on a winding line, with a light travelling along it ───
   {
     const g = new THREE.Group();
     const pts = [
@@ -183,35 +368,44 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
       new THREE.Vector3(2.5, 1.1, -4.2),
     ];
     const curve = new THREE.CatmullRomCurve3(pts);
-    g.add(
-      new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(curve.getPoints(80)),
-        new THREE.LineBasicMaterial({ color: AMBER, transparent: true, opacity: 0.7 })
-      )
-    );
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 180, 0.02, 8, false), basic('amber', 0.8)));
     pts.forEach((p, i) => {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.28 + i * 0.1, 32, 24), i === 3 ? gold() : dark());
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.28 + i * 0.1, 48, 36), i === 3 ? gold() : ceramic());
       s.position.copy(p);
       g.add(s);
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.36 + i * 0.1, 16, 12), wire(AMBER, 0.45));
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.4 + i * 0.1, 0.008, 8, 64), basic('amber', 0.5));
       halo.position.copy(p);
+      halo.rotation.x = Math.PI / 2;
       g.add(halo);
     });
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), basic('amber'));
+    g.add(bead);
     g.rotation.y = -0.5;
-    add(g, 4.2, -0.2, -33, { sway: 0.2, bob: 0.15 });
-    add(new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.06, 12, 48), gold()), -4.4, 1.4, -35, { spin: [0.6, 0.3, 0] });
+    add(g, 4.2, -0.2, -33, {
+      sway: 0.2,
+      bob: 0.15,
+      tick: (t) => bead.position.copy(curve.getPointAt((t * 0.07) % 1)),
+    });
+    add(new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.07, 20, 64), gold()), -4.4, 1.4, -35, { spin: [0.6, 0.3, 0] });
   }
 
-  // ─── Pricing: a stack of coins ───
+  // ─── Pricing: bevelled coins ───
   {
     const coin = (r: number) => {
       const g = new THREE.Group();
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.16, 56), gold());
-      disc.rotation.x = Math.PI / 2;
-      g.add(disc);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.78, 0.025, 8, 56), new THREE.MeshBasicMaterial({ color: 0x2a1a05 }));
-      rim.position.z = 0.09;
-      g.add(rim);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 80), gold());
+      body.rotation.x = Math.PI / 2;
+      g.add(body);
+      g.add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.045, 20, 100), gold()));
+      [0.082, -0.082].forEach((z) => {
+        const groove = new THREE.Mesh(new THREE.TorusGeometry(r * 0.74, 0.012, 8, 100), new THREE.MeshBasicMaterial({ color: 0x5c3806, toneMapped: false }));
+        groove.position.z = z;
+        g.add(groove);
+        const emblem = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.38, r * 0.38, 0.02, 48), gold());
+        emblem.rotation.x = Math.PI / 2;
+        emblem.position.z = z;
+        g.add(emblem);
+      });
       return g;
     };
     add(coin(1.2), -4.2, 0.2, -43, { spin: [0, 0.8, 0], bob: 0.3 });
@@ -219,31 +413,36 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
     add(coin(0.5), -5.6, 2.6, -45, { spin: [0, 1.4, 0], bob: 0.3 });
   }
 
-  // ─── About / FAQ: a drifting cluster of small shards ───
+  // ─── About / FAQ: a drifting cluster of faceted gems ───
   for (let i = 0; i < 9; i++) {
     const side = i % 2 ? 1 : -1;
-    const geo = i % 3 === 0 ? new THREE.IcosahedronGeometry(0.4, 0) : i % 3 === 1 ? new THREE.OctahedronGeometry(0.4) : new THREE.TetrahedronGeometry(0.45);
-    add(
-      new THREE.Mesh(geo, i % 2 ? wire(AMBER, 0.8) : dark()),
-      side * (3.4 + rand() * 2.4),
-      (rand() - 0.5) * 5,
-      -47 - rand() * 7,
-      { spin: [rand() * 0.6, rand() * 0.6, rand() * 0.3], bob: 0.35, scale: 0.7 + rand() * 0.9 }
-    );
+    const geo =
+      i % 3 === 0
+        ? new THREE.IcosahedronGeometry(0.42, 0)
+        : i % 3 === 1
+          ? new THREE.OctahedronGeometry(0.42, 0)
+          : new THREE.TetrahedronGeometry(0.48, 0);
+    add(new THREE.Mesh(geo, i % 2 ? gold(true) : ceramic(true)), side * (3.4 + rand() * 2.4), (rand() - 0.5) * 5, -47 - rand() * 7, {
+      spin: [rand() * 0.6, rand() * 0.6, rand() * 0.3],
+      bob: 0.35,
+      scale: 0.7 + rand() * 0.9,
+    });
   }
 
-  // ─── Contact: a portal ring ───
+  // ─── Contact: a glowing portal ring ───
   {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.07, 16, 140), new THREE.MeshBasicMaterial({ color: AMBER })));
-    const inner = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.03, 12, 120), wire(0xffffff, 0.5));
-    inner.name = 'inner';
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.08, 28, 180), gold()));
+    const inner = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.02, 12, 160), basic('ink', 0.45));
     g.add(inner);
-    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), gold()));
-    add(g, 0, 0, -66, { spin: [0, 0, 0.12], bob: 0.1 });
+    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 3), gold()));
+    const halo = makeGlow(16, 1.1);
+    halo.position.z = -1;
+    g.add(halo);
+    add(g, 0, 0, -66, { spin: [0, 0, 0.1], bob: 0.1, tick: (t) => (inner.rotation.z = -t * 0.25) });
   }
 
-  // ─── Particles ───
+  // ─── Dust ───
   const N = small ? 450 : 1400;
   const pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
@@ -253,11 +452,40 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
   }
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const dust = new THREE.Points(
-    dustGeo,
-    new THREE.PointsMaterial({ color: 0xffe2b0, size: 0.05, transparent: true, opacity: 0.7, depthWrite: false })
-  );
+  const dustMat = new THREE.PointsMaterial({
+    map: dotTex,
+    size: 0.17,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  themeFns.push((t) => {
+    dustMat.color.setHex(t.dust);
+    dustMat.opacity = t.dustOpacity;
+    dustMat.blending = t.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    dustMat.needsUpdate = true;
+  });
+  const dust = new THREE.Points(dustGeo, dustMat);
   scene.add(dust);
+
+  // ─── Apply a theme (and re-apply when the device switches) ───
+  function applyTheme(isDark: boolean) {
+    const t = isDark ? DARK : LIGHT;
+    (scene.fog as THREE.Fog).color.setHex(t.bg);
+    renderer.toneMappingExposure = t.exposure;
+    scene.environmentIntensity = t.env;
+    ambient.intensity = t.ambient;
+    sun.intensity = t.sun;
+    glow.intensity = t.glow;
+    cool.intensity = t.cool;
+    themeFns.forEach((fn) => fn(t));
+  }
+  const onTheme = (e: MediaQueryListEvent) => {
+    applyTheme(e.matches);
+    if (reduced) renderFrame(0, 0);
+  };
+  applyTheme(dark.matches);
+  dark.addEventListener('change', onTheme);
 
   // ─── Scroll → camera depth, anchored to the real section positions ───
   let keys: { y: number; z: number }[] = [];
@@ -296,7 +524,10 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
     mouse.ndc.set(mouse.tx, -mouse.ty);
     if (reduced) return;
     raycaster.setFromCamera(mouse.ndc, camera);
-    const hits = raycaster.intersectObjects(floaters.map((f) => f.obj), true);
+    const hits = raycaster.intersectObjects(
+      floaters.map((f) => f.obj),
+      true
+    );
     hovered = null;
     if (hits.length) {
       let o: THREE.Object3D | null = hits[0].object;
@@ -330,10 +561,12 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
 
   // ─── Frame ───
   let camZ = zAt(window.scrollY + window.innerHeight / 2);
+  let velocity = 0; // how fast the camera is travelling, smoothed
   function renderFrame(dt: number, t: number) {
     const targetZ = reduced ? ANCHORS[0][1] : zAt(window.scrollY + window.innerHeight / 2);
-    const k = reduced ? 1 : 1 - Math.exp(-dt * 5);
-    camZ += (targetZ - camZ) * k;
+    const dz = targetZ - camZ;
+    camZ += dz * (reduced ? 1 : 1 - Math.exp(-dt * 5));
+    velocity += (dz - velocity) * (1 - Math.exp(-dt * 6));
 
     const m = 1 - Math.exp(-dt * 3);
     mouse.x += (mouse.tx - mouse.x) * m;
@@ -343,6 +576,14 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
     const cy = Math.cos(camZ * 0.09) * 0.35 - mouse.y * 0.45;
     camera.position.set(cx, cy, camZ);
     camera.lookAt(cx * 0.4, cy * 0.4, camZ - 10);
+
+    // Fast scrolling stretches the view a little and banks the camera.
+    if (!reduced) {
+      camera.rotateZ(clamp(velocity * 0.004, -0.05, 0.05));
+      const fov = 55 + clamp(Math.abs(velocity) * 0.35, 0, 6);
+      camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 5));
+      camera.updateProjectionMatrix();
+    }
 
     glow.position.set(cx + 2, cy + 2, camZ - 3);
     cool.position.set(cx - 4, cy - 2, camZ - 6);
@@ -360,6 +601,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
         o.rotation.y += f.spin.y * dt * boost;
         o.rotation.z += f.spin.z * dt * boost;
       }
+      f.tick?.(t);
     }
     dust.rotation.y = t * 0.01;
 
@@ -387,6 +629,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
     renderer.setAnimationLoop(null);
     window.removeEventListener('resize', resize);
     window.removeEventListener('pointermove', onPointerMove);
+    dark.removeEventListener('change', onTheme);
     ro.disconnect();
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -395,6 +638,9 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
       if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
       else mat?.dispose();
     });
+    dotTex.dispose();
+    envTarget.dispose();
+    pmrem.dispose();
     renderer.dispose();
     canvas.classList.remove('ready');
   };

@@ -1,3 +1,9 @@
+import { m } from 'framer-motion';
+import { Btn } from '../motion/Btn';
+import { Reveal } from '../motion/Reveal';
+import { Spotlight } from '../motion/Spotlight';
+import { EASE, inView, rise, slideIn, stagger } from '../motion/presets';
+
 const included = [
   { title: 'Fast loading', desc: 'Built to score high on Google’s speed test, so visitors don’t leave waiting.' },
   { title: 'Mobile-first', desc: 'Looks and works great on every phone, where most of your customers are.' },
@@ -7,10 +13,22 @@ const included = [
   { title: 'Support after launch', desc: 'I stay available for questions and fixes once you’re live.' },
 ];
 
+// The tick draws itself in when its row appears.
 function Check() {
   return (
     <svg className="check" viewBox="0 0 20 20" fill="none" aria-hidden>
-      <path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <m.path
+        d="M4.5 10.5l3.5 3.5 7.5-8"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        data-reveal
+        variants={{
+          hidden: { pathLength: 0 },
+          show: { pathLength: 1, transition: { duration: 0.6, ease: EASE, delay: 0.15 } },
+        }}
+      />
     </svg>
   );
 }
@@ -19,13 +37,20 @@ export default function Pricing() {
   return (
     <section id="pricing" className="section">
       <div className="container">
-        <div className="section-head reveal">
+        <Reveal className="section-head">
           <div>
             <p className="eyebrow">Pricing</p>
             <h2 className="h2">Clear pricing, no surprises</h2>
           </div>
-        </div>
-        <div className="price-card reveal">
+        </Reveal>
+        <Spotlight
+          className="price-card"
+          data-reveal
+          variants={rise}
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.15 }}
+        >
           <div className="price-main">
             <p className="eyebrow" style={{ margin: 0 }}>Business website</p>
             <p className="price">
@@ -37,25 +62,25 @@ export default function Pricing() {
               The final price depends on how many pages and features you need.
               You get a clear quote before any work starts.
             </p>
-            <a href="#contact" className="btn btn-primary">
+            <Btn href="#contact" className="btn-primary">
               Get your free quote
-            </a>
+            </Btn>
           </div>
           <div className="includes">
             <p className="eyebrow">What you get</p>
-            <ul>
+            <m.ul variants={stagger(0.08, 0.2)} initial="hidden" whileInView="show" viewport={inView}>
               {included.map((i) => (
-                <li key={i.title}>
+                <m.li key={i.title} data-reveal variants={slideIn}>
                   <Check />
                   <div>
                     <strong>{i.title}</strong>
                     <span>{i.desc}</span>
                   </div>
-                </li>
+                </m.li>
               ))}
-            </ul>
+            </m.ul>
           </div>
-        </div>
+        </Spotlight>
       </div>
     </section>
   );
