@@ -66,17 +66,6 @@ export default function Projects() {
               Live
             </span>
           </div>
-          {/* doublegreen.ca as it looks on a phone */}
-          <figure className="case-phone">
-            <img
-              src="/work/doublegreen-home.jpg"
-              width={720}
-              height={1113}
-              loading="lazy"
-              decoding="async"
-              alt="Double Green's homepage on a phone: the headline “Fresh from the field, to your table.”, Shop Produce and Our Story buttons, and Fresh Daily, Locally Sourced and Open 7 Days highlights."
-            />
-          </figure>
           <Stagger className="case-steps" step={0.12} delay={0.15}>
             {steps.map((s) => (
               <Item key={s.label}>
