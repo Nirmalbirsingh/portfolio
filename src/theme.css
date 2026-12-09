@@ -105,9 +105,13 @@ body {
 /* ─── 3D canvas + readability veil ─── */
 .scene3d {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
+  /* Large viewport height: stays the same while mobile address bars slide in
+     and out, so the 3D view never stretches. 100vh is the fallback. */
+  height: 100vh;
+  height: 100lvh;
   z-index: -2;
   pointer-events: none;
   opacity: 0;
@@ -523,8 +527,11 @@ main:focus {
   transition: opacity 0.35s ease;
 }
 
-.spot-host:hover > .spot {
-  opacity: 1;
+/* Only where real hovering exists; on touch it would stay lit after a tap. */
+@media (hover: hover) {
+  .spot-host:hover > .spot {
+    opacity: 1;
+  }
 }
 
 /* ─── Process: the top rule draws itself in ─── */
@@ -694,6 +701,58 @@ html:not(.js) .faq-a {
 
   .faq-a p {
     padding-right: 0;
+  }
+}
+
+/* ─── Phones in landscape: short screens get a compact layout ─── */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --section: 3.75rem;
+    --nav-h: 52px;
+  }
+
+  .hero {
+    min-height: auto;
+    padding: calc(var(--nav-h) + 2rem) 0 2.5rem;
+  }
+
+  .badge {
+    margin-bottom: 1.25rem;
+  }
+
+  .h1 {
+    font-size: clamp(2.4rem, 5.4vw, 3.4rem);
+    max-width: 18ch;
+    margin-bottom: 1rem;
+  }
+
+  .hero .lead {
+    margin-bottom: 1.5rem;
+  }
+
+  .stats {
+    margin-top: 2rem;
+  }
+
+  .stat {
+    padding-top: 1.1rem;
+  }
+
+  .h2 {
+    font-size: clamp(1.9rem, 4vw, 2.6rem);
+  }
+
+  .section-head {
+    margin-bottom: 2rem;
+  }
+
+  .mobile-menu li a {
+    padding: 0.6rem 0;
+    font-size: 1.2rem;
+  }
+
+  .menu-cta {
+    margin-top: 0.9rem;
   }
 }
 

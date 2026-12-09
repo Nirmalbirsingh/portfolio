@@ -122,7 +122,10 @@ function softDot() {
 
 export function createScene(canvas: HTMLCanvasElement): () => void {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const small = window.matchMedia('(max-width: 700px)').matches;
+  // A phone in either orientation: judge by the short side, not the width,
+  // so landscape phones are not treated like desktops. Updated on resize.
+  const isPhone = () => Math.min(window.innerWidth, window.innerHeight) < 520;
+  let phone = isPhone();
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
   const rand = rng(7);
 
@@ -133,7 +136,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
     powerPreference: 'high-performance',
   });
   renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.75 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
@@ -438,7 +441,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
   }
 
   // ─── Dust ───
-  const N = small ? 450 : 1400;
+  const N = phone ? 450 : 1400;
   const pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
     pos[i * 3] = (rand() - 0.5) * 36;
@@ -550,38 +553,46 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
     }
   }
 
+  // Pointer positions are measured against the canvas (it starts at the top-left).
   function onPointerMove(e: PointerEvent) {
-    mouse.tx = (e.clientX / window.innerWidth - 0.5) * 2;
-    mouse.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+    mouse.tx = (e.clientX / W - 0.5) * 2;
+    mouse.ty = (e.clientY / H - 0.5) * 2;
     mouse.ndc.set(mouse.tx, -mouse.ty);
     pointerOnBackground = onBackground(e.target);
     pointerDirty = true;
     if (reduced) updatePointer(); // no render loop to pick it up
   }
 
+  // Click-to-open only with a mouse/trackpad: on touch screens the windows sit
+  // faintly behind the text, and a stray tap shouldn't open a new tab.
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
   function onClick(e: MouseEvent) {
+    if (!finePointer.matches) return;
     if (!onBackground(e.target) || window.getSelection()?.toString()) return;
-    const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    const ndc = new THREE.Vector2((e.clientX / W) * 2 - 1, -(e.clientY / H) * 2 + 1);
     const f = pickAt(ndc);
     if (f?.href) window.open(f.href, '_blank', 'noopener');
   }
 
   // ─── Size ───
+  // The canvas is sized in CSS to the *large* viewport (100lvh), so mobile
+  // address bars sliding in and out don't change it. We always render at the
+  // canvas's real size, so the picture can never be stretched.
   let xScale = 1;
-  let lastW = 0;
-  let lastH = 0;
+  let W = 1;
+  let H = 1;
   function resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    // Mobile browser bars change innerHeight a little while scrolling; ignore that.
-    if (w !== lastW || Math.abs(h - lastH) > 150) {
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    if (w !== W || h !== H) {
+      W = w;
+      H = h;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      lastW = w;
-      lastH = h;
+      xScale = clamp(camera.aspect / 1.7, 0.35, 1.15);
+      phone = isPhone();
     }
-    xScale = clamp(camera.aspect / 1.7, 0.35, 1.15);
     measure();
     if (reduced) renderFrame(0, 0);
   }
@@ -620,7 +631,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
       f.hover += ((f === hovered ? 1 : 0) - f.hover) * (1 - Math.exp(-dt * 8));
       const o = f.obj;
       o.position.set(f.base.x * xScale, f.base.y + Math.sin(t * 0.7 + f.phase) * f.bob, f.base.z);
-      o.scale.setScalar(f.scale * (1 + 0.14 * f.hover) * (small ? 0.8 : 1));
+      o.scale.setScalar(f.scale * (1 + 0.14 * f.hover) * (phone ? 0.8 : 1));
       if (f.sway) {
         o.rotation.y = f.rot0.y + Math.sin(t * 0.45 + f.phase) * f.sway + f.hover * 0.4;
       } else {
@@ -642,6 +653,10 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
   window.addEventListener('click', onClick);
   const ro = new ResizeObserver(() => measure());
   ro.observe(document.body);
+  // Fires after layout settles (e.g. after rotating), unlike `resize`, which
+  // some phones send while still reporting the old size.
+  const canvasRO = new ResizeObserver(() => resize());
+  canvasRO.observe(canvas);
 
   // Adaptive quality: if the first couple of seconds run slow (older phones),
   // drop to 1x resolution and half the dust.
@@ -702,6 +717,7 @@ export function createScene(canvas: HTMLCanvasElement): () => void {
     document.body.style.cursor = '';
     siteTextures.forEach((t) => t.dispose());
     ro.disconnect();
+    canvasRO.disconnect();
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
